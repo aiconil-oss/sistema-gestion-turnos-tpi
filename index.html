@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gestión de Turnos - Clínica Médica</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script> 
+    <style>
+      /* --- ESTILOS DE CLÍNICA MÉDICA MEJORADOS --- */
+      :root {
+        --color-azul-oscuro: #003366; 
+        --color-celeste: #007BFF; 
+        --color-celeste-hover: #0056b3;
+        --color-fondo-app: #F0F8FF; 
+        --color-blanco: #FFFFFF;
+        --color-borde-suave: #CCE5FF; 
+        --color-sombra-suave: rgba(0, 123, 255, 0.15); 
+        --color-verde: #28a745;
+        --color-rojo: #dc3545;
+        --color-naranja: #ffc107;
+        --color-gris-claro: #f8f9fa;
+        --color-gris-oscuro: #6c757d;
+      }
+
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        text-align: center;
+        background-color: var(--color-fondo-app); 
+        padding: 30px 10px;
+        min-height: 100vh;
+      }
+      h1, h2, #welcome-message {
+        color: var(--color-azul-oscuro); 
+        margin-bottom: 20px;
+        border-bottom: 2px solid var(--color-borde-suave); 
+        padding-bottom: 10px;
+      }
+
+      input, select {
+        margin: 5px;
+        padding: 10px;
+        border-radius: 5px;
+        border: 1px solid var(--color-borde-suave); 
+        font-size: 16px;
+        display: block;
+        width: 90%;
+        max-width: 300px;
+        margin-left: auto;
+        margin-right: auto;
+        transition: border-color 0.3s;
+      }
+      input:focus, select:focus {
+          border-color: var(--color-celeste); 
+          outline: none;
+      }
+      label {
+          display: block;
+          margin-top: 10px;
+          margin-bottom: 5px;
+          font-weight: bold;
+          color: var(--color-azul-oscuro);
+          text-align: left;
+          max-width: 300px;
+          margin-left: auto;
+          margin-right: auto;
+      }
+      
+      /* --- ESTILOS DE BOTONES GENERALES Y NAVEGACIÓN --- */
+      button {
+        padding: 10px 20px;
+        border: none;
+        background-color: var(--color-celeste); 
+        color: var(--color-blanco);
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+        margin-left: 5px;
+        margin-top: 10px;
+        transition: background-color 0.2s, transform 0.1s;
+      }
+      button:hover {
+        background-color: var(--color-celeste-hover);
+        transform: translateY(-1px);
+      }
+      
+      /* Botón de volver/secundario */
+      .btn-secondary {
+          background-color: var(--color-gris-oscuro);
+      }
+      .btn-secondary:hover {
+          background-color: #5a6268;
+      }
+
+      #nav-container button {
+          background-color: #6c757d; 
+          margin: 0 5px;
+          padding: 10px 30px;
+      }
+      #nav-container button.active-nav {
+          background-color: var(--color-azul-oscuro); 
+          font-weight: bold;
+      }
+
+      /* --- ESTILOS DE FILTROS --- */
+      #filtros-container {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 10px;
+          margin-bottom: 20px;
+          padding: 10px;
+          max-width: 900px;
+          margin-left: auto;
+          margin-right: auto;
+      }
+      #filtros-container > div {
+          flex: 1 1 150px; 
+          min-width: 150px;
+      }
+      #filtros-container input, #filtros-container select {
+          margin: 0;
+          max-width: none; 
+          width: 100%;
+      }
+      #filtros-container label {
+          text-align: center;
+          max-width: none;
+          margin-left: 0;
+          margin-right: 0;
+      }
+
+      /* --- LAYOUT PRINCIPAL Y CONTENEDORES --- */
+      #form-layout {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          align-items: flex-start;
+          gap: 20px;
+          max-width: 1200px;
+          margin: 0 auto;
+      }
+      #gestion-container {
+        flex: 1 1 350px; 
+        order: 3; 
+        width: 100%;
+        max-width: 450px;
+        margin-top: 20px;
+      }
+      #calendar-container {
+        flex: 1 1 350px; 
+        order: 1; 
+        background-color: var(--color-blanco);
+        border: 1px solid var(--color-borde-suave);
+        border-radius: 12px;
+        box-shadow: 0 6px 12px var(--color-sombra-suave); 
+        padding: 20px;
+        margin-top: 20px; 
+      }
+      #slots-container {
+        flex: 1 1 350px; 
+        order: 2; 
+        background-color: var(--color-blanco);
+        border: 1px solid var(--color-borde-suave);
+        border-radius: 12px;
+        box-shadow: 0 6px 12px var(--color-sombra-suave); 
+        padding: 20px;
+        margin-top: 20px; 
+        display: none; 
+        max-height: 500px;
+        overflow-y: auto;
+        position: relative; 
+      }
+      
+      /* CRÍTICO: El calendario debe expandirse si la columna de slots está oculta */
+      #form-layout:has(#slots-container[style*="none"]) #calendar-container {
+          flex-grow: 1.5; 
+      }
+      #form-layout:has(#slots-container[style*="none"]) #gestion-container {
+          flex-grow: 1; 
+      }
+
+      /* 🚨 NUEVO: Estilos para el botón de cerrar (X) */
+      .slots-header {
+          position: relative;
+          padding-right: 30px; 
+          border-bottom: 1px solid #eee;
+          margin-bottom: 15px;
+      }
+      .close-slots-btn {
+          position: absolute;
+          top: 5px; 
+          right: 10px; 
+          font-size: 20px;
+          cursor: pointer;
+          color: var(--color-gris-oscuro);
+          transition: color 0.2s;
+          line-height: 1;
+      }
+      .close-slots-btn:hover {
+          color: var(--color-rojo);
+          transform: rotate(90deg);
+      }
+      
+      /* --- OTROS ESTILOS DE PANELES --- */
+      #slots-output h4 {
+          margin-top: 0;
+          padding-bottom: 10px;
+          border-bottom: 1px solid #eee;
+      }
+      /* Estilos del calendario y slots (mantienen la lógica de colores anterior) */
+      .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+        text-align: center;
+      }
+      /* ... estilos .day-name, .day-cell, .available, .partial, .full, .off-day ... */
+      .day-name {
+        font-weight: bold;
+        color: var(--color-azul-oscuro);
+        padding: 5px 0;
+      }
+      .day-cell {
+        padding: 8px;
+        border-radius: 4px;
+        font-size: 0.9em;
+        cursor: pointer; 
+        transition: background-color 0.2s;
+        border: 1px solid #eee;
+        user-select: none;
+      }
+      .day-cell.selected-day {
+          background-color: var(--color-celeste) !important;
+          color: white !important;
+          box-shadow: 0 0 5px var(--color-celeste);
+          border-color: var(--color-azul-oscuro);
+      }
+      .available { background-color: #e6ffe6; border-color: var(--color-verde); color: var(--color-verde); }
+      .partial { background-color: #fff8e1; border-color: var(--color-naranja); color: #c08d00; }
+      .full { background-color: #ffe6e6; border-color: var(--color-rojo); color: var(--color-rojo); cursor: not-allowed; }
+      .off-day, .disabled { 
+          background-color: #f8f9fa; 
+          color: #adb5bd; 
+          cursor: not-allowed;
+      }
+      
+      /* Estilos para los SLOTS */
+      .slot-list {
+          list-style: none;
+          padding: 0;
+      }
+      .slot-item {
+          padding: 10px;
+          margin-bottom: 8px;
+          border-radius: 6px;
+          font-weight: bold;
+          text-align: center;
+          transition: background-color 0.2s;
+          border: 1px solid #ddd;
+      }
+      .slot-item.slot-available {
+          background-color: #e6ffe6;
+          color: var(--color-verde);
+          cursor: pointer;
+      }
+      .slot-item.slot-available.selected-slot {
+          background-color: var(--color-verde);
+          color: var(--color-blanco);
+          border-color: var(--color-azul-oscuro);
+      }
+      .slot-item.slot-available:hover {
+          background-color: var(--color-verde);
+          color: var(--color-blanco);
+      }
+      .slot-item.slot-occupied {
+          background-color: #ffe6e6;
+          color: var(--color-rojo);
+          cursor: not-allowed;
+      }
+      .slot-item.slot-invalid {
+          background-color: #f8f9fa; 
+          color: #adb5bd; 
+          cursor: not-allowed;
+      }
+      #agendar-slot-btn {
+          background-color: var(--color-verde);
+          display: none; 
+          width: 100%;
+          margin-top: 15px;
+      }
+      
+      /* Estilos para la Agenda de Turnos */
+      .turno {
+        background-color: var(--color-blanco);
+        margin: 15px auto;
+        padding: 20px;
+        border-radius: 12px;
+        width: 90%;
+        max-width: 650px; 
+        box-shadow: 0 4px 10px var(--color-sombra-suave); 
+        text-align: left;
+        border-left: 5px solid var(--color-celeste); 
+        line-height: 1.6;
+        transition: transform 0.2s;
+      }
+      .date-header {
+          color: var(--color-azul-oscuro);
+          background-color: var(--color-borde-suave);
+          padding: 10px 20px;
+          margin: 30px auto 10px auto;
+          border-radius: 8px;
+          max-width: 650px;
+          width: 90%;
+          text-align: left;
+          font-size: 1.2em;
+          border-bottom: 3px solid var(--color-celeste);
+      }
+      .turno b {
+        color: var(--color-azul-oscuro); 
+        font-weight: 600;
+      }
+      .estado-cancelado { color: #6c757d; font-weight: bold; }
+      .estado-atendido { color: var(--color-verde); font-weight: bold; }
+      .estado-pendiente { color: var(--color-rojo); font-weight: bold; }
+
+      /* Estilos Globales */
+      #auth-container {
+        max-width: 450px;
+        margin: 50px auto 0 auto; 
+      }
+      #auth-container, #gestion-container {
+        border: 1px solid var(--color-borde-suave);
+        border-radius: 12px;
+        background-color: var(--color-blanco);
+        box-shadow: 0 6px 12px var(--color-sombra-suave); 
+        padding: 30px;
+        margin-bottom: 30px;
+      }
+      #app {
+          max-width: 1200px; 
+          margin: 0 auto;
+      }
+      .logout-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background-color: var(--color-azul-oscuro);
+      }
+
+      /* Estilos para el campo Administrador */
+      #admin-checkbox-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 15px;
+      }
+      #admin-checkbox-container label {
+        margin: 0;
+        text-align: center;
+        font-weight: normal;
+      }
+      #admin-checkbox {
+        width: auto;
+        display: inline-block;
+        margin: 0;
+      }
+      
+      /* Estilos para la vista de Administración */
+      #admin-view {
+          padding: 20px;
+          max-width: 800px;
+          margin: 0 auto;
+      }
+      .user-card {
+          background-color: var(--color-blanco);
+          border: 1px solid var(--color-borde-suave);
+          border-radius: 8px;
+          padding: 15px;
+          margin-bottom: 15px;
+          text-align: left;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+      }
+      .user-details {
+          flex-grow: 1;
+      }
+      .user-actions {
+          display: flex;
+          gap: 10px;
+      }
+      /* Estilos para el botón de eliminar cuenta */
+      .delete-account-btn {
+          background-color: var(--color-rojo);
+      }
+      .delete-account-btn:hover {
+          background-color: #c82333;
+      }
+    </style>
+  </head>
+  <body>
+    
+    <div id="auth-container">
+        <h2>Sistema de Gestión de Turnos</h2>
+        <p id="auth-message" style="color: red;"></p>
+
+        <input type="email" id="auth-email-login" placeholder="Correo Electrónico" /> 
+        <input type="password" id="auth-password" placeholder="Contraseña" />
+        
+        <input type="email" id="auth-email-signup" placeholder="Correo Electrónico para Registro" style="display: none;"/>
+        
+        <input type="text" id="auth-username-signup" placeholder="Nombre para Registro (Ej: Dr. Amado)" style="display: none;"/>
+        
+        <div id="admin-checkbox-container" style="display: none;">
+            <input type="checkbox" id="admin-checkbox" />
+            <label for="admin-checkbox">Marcar si es Administrador (Dr. Amado)</label>
+        </div>
+        
+        <button id="signin-btn">Iniciar Sesión</button>
+        <button id="signup-btn">Registrar Usuario</button>
+
+        <p style="margin-top: 20px; font-size: 0.9em;">
+            <small>Solo el personal autorizado (Dr. Amado/Secretaria) debe registrarse.</small>
+        </p>
+    </div>
+
+    <div id="app" style="display: none;">
+        <button class="logout-btn" id="logout-btn">Cerrar Sesión</button>
+        <h1 id="welcome-message">Gestión de Turnos - Bienvenido/a</h1> 
+
+        <div id="nav-container" style="margin-bottom: 20px;">
+            <button id="btn-agenda" class="active-nav">Ver Agenda de Turnos</button>
+            <button id="btn-agendar">Agendar Nuevo Turno</button>
+            <button id="btn-admin" style="display: none;">Administración de Usuarios</button>
+        </div>
+
+        <div id="form-view" style="display: none;">
+            <div id="form-layout">
+                
+                <div id="calendar-container">
+                    <h3>Disponibilidad (Mes Actual)</h3>
+                    <div id="calendar-output">Cargando disponibilidad...</div>
+                    <p style="font-size: 0.8em; margin-top: 15px; text-align: left;">
+                        <span style="color: var(--color-verde);">■</span> Libre/Parcial.<br>
+                        <span style="color: var(--color-rojo);">■</span> Ocupado (16 slots = Full).<br>
+                        * Haz clic en el día para ver los slots de 30 min.
+                    </p>
+                </div>
+
+                <div id="slots-container">
+                    
+                    <div class="slots-header">
+                        <h3>Slots Disponibles (<span id="selected-date-display">Selecciona un día</span>)</h3>
+                        <span class="close-slots-btn" id="close-slots-x" title="Cerrar lista de disponibilidad">&#x2715;</span> 
+                    </div>
+
+                    <div id="slots-output">Selecciona una fecha disponible o parcial en el calendario.</div>
+                    
+                    <button id="agendar-slot-btn" style="display: none;">
+                        Agendar Turno en esta Fecha y Hora
+                    </button>
+                </div>
+
+                 <div id="gestion-container" style="display: none;"> 
+                  <h3>Agendar / Modificar Turno</h3>
+                  <input type="text" id="nombre" placeholder="Nombre Completo del Paciente" />
+                  <input type="text" id="dni" placeholder="DNI del Paciente (Ej: 12345678)" pattern="\d*" title="Solo se permiten números" />
+                  <input type="text" id="motivo" placeholder="Motivo de la Consulta" />
+                  
+                  <label for="obra-social">Obra Social:</label>
+                  <select id="obra-social">
+                    <option value="" disabled selected>Seleccione Obra Social</option>
+                    <option value="OSDE">OSDE</option>
+                    <option value="Swiss Medical">Swiss Medical</option>
+                    <option value="Galeno">Galeno</option>
+                    <option value="PAMI">PAMI</option>
+                    <option value="Ninguna">Ninguna/Particular</option>
+                  </select>
+                  
+                  <label for="fecha">Fecha (Bloqueada):</label>
+                  <input type="date" id="fecha" readonly style="background-color: #eee;" title="Selecciona la fecha desde el calendario."/>
+                  <label for="hora">Hora (Bloqueada):</label>
+                  <input type="time" id="hora" readonly style="background-color: #eee;" title="Selecciona la hora desde la lista de slots." />
+
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; max-width: 300px; margin-left: auto; margin-right: auto;">
+                    <button id="btn-volver-form" type="button" class="btn-secondary">Volver / Cancelar</button>
+                    <button id="agregar">Agregar Turno</button>
+                  </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="agenda-view" style="display: block;">
+            <h2>Lista de Turnos</h2>
+            
+            <div id="filtros-container">
+                <div>
+                    <label for="filtro-nombre">Filtrar por Nombre</label>
+                    <input type="text" id="filtro-nombre" placeholder="Nombre paciente" />
+                </div>
+                <div>
+                    <label for="filtro-os">Filtrar por Obra Social</label>
+                    <select id="filtro-os">
+                        <option value="Todos" selected>Todas</option>
+                        <option value="OSDE">OSDE</option>
+                        <option value="Swiss Medical">Swiss Medical</option>
+                        <option value="Galeno">Galeno</option>
+                        <option value="PAMI">PAMI</option>
+                        <option value="Ninguna">Ninguna/Particular</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filtro-fecha">Filtrar por Fecha</label>
+                    <input type="date" id="filtro-fecha" />
+                </div>
+                <div>
+                    <label for="filtro-estado">Filtrar por Estado</label>
+                    <select id="filtro-estado">
+                        <option value="Todos">Todos</option>
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="Atendido">Atendido</option>
+                        <option value="Cancelado">Cancelado</option>
+                    </select>
+                </div>
+                <button id="aplicar-filtro" style="margin-top: 25px; flex-grow: 0;">Aplicar Filtros</button>
+                <button id="limpiar-filtro" style="margin-top: 25px; background-color: var(--color-gris-oscuro); flex-grow: 0;">Limpiar Filtros</button>
+            </div>
+            <div id="lista"></div>
+        </div>
+        
+        <div id="admin-view" style="display: none;">
+            <h2>Panel de Administración de Usuarios</h2>
+            <p>Aquí puedes ver los usuarios registrados y asignarles un rol (secretaria o administrador).</p>
+            <div id="users-list">Cargando usuarios...</div>
+        </div>
+        
+    </div>
+
+    <script>
+      // 🔥 Configuración de Firebase 
+      const firebaseConfig = {
+        apiKey: "AIzaSyAIFwHdaPzNJDE64E87x_09PM1xs36vLhg",
+        authDomain: "mi-gestor-turnos.firebaseapp.com",
+        databaseURL: "https://mi-gestor-turnos-default-rtdb.firebaseio.com", 
+        projectId: "mi-gestor-turnos",
+        storageBucket: "mi-gestor-turnos.firebasestorage.app",
+        messagingSenderId: "225985421448",
+        appId: "1:225985421448:web:98428c6c7848424e90bf3d"
+      };
+      
+      let db, auth, FieldValue;
+      let currentUserRole = 'secretaria'; 
+      
+      try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        auth = firebase.auth(); 
+        FieldValue = firebase.firestore.FieldValue;
+      } catch (e) {
+        console.error("ERROR CRÍTICO: Fallo al inicializar Firebase. Revisa tu firebaseConfig.", e);
+        alert("ERROR: No se pudo conectar a Firebase. Revisa la consola (F12).");
+      }
+
+      // 🔑 CRÍTICO: Persistencia de Autenticación para mantener la sesión después de F5
+      auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch((error) => {
+          console.error("Fallo al configurar la persistencia de sesión:", error);
+      });
+
+      // --- Referencias al DOM ---
+      const authContainer = document.getElementById("auth-container");
+      const appContainer = document.getElementById("app");
+      const welcomeMessage = document.getElementById("welcome-message");
+      
+      // 🚨 RESTAURADO: Campo para LOGIN (ahora pide Email)
+      const authEmailLogin = document.getElementById("auth-email-login");
+      const authPassword = document.getElementById("auth-password");
+
+      // Campos para SIGNUP (registro)
+      const authEmailSignup = document.getElementById("auth-email-signup");
+      const authUsernameSignup = document.getElementById("auth-username-signup");
+      const adminCheckboxContainer = document.getElementById("admin-checkbox-container");
+      const adminCheckbox = document.getElementById("admin-checkbox");
+      
+      const btnAgenda = document.getElementById("btn-agenda");
+      const btnAgendar = document.getElementById("btn-agendar");
+      const btnAdmin = document.getElementById("btn-admin"); 
+      
+      const formView = document.getElementById("form-view");
+      const agendaView = document.getElementById("agenda-view");
+      const adminView = document.getElementById("admin-view"); 
+      
+      const gestionContainer = document.getElementById("gestion-container");
+      const nombre = document.getElementById("nombre");
+      const dni = document.getElementById("dni");
+      const motivo = document.getElementById("motivo");
+      const obraSocial = document.getElementById("obra-social");
+      const fecha = document.getElementById("fecha");
+      const hora = document.getElementById("hora");
+      const lista = document.getElementById("lista");
+      const agregar = document.getElementById("agregar");
+      const btnVolverForm = document.getElementById("btn-volver-form"); 
+      
+      const filtroNombre = document.getElementById("filtro-nombre");
+      const filtroOS = document.getElementById("filtro-os"); 
+      const filtroFecha = document.getElementById("filtro-fecha");
+      const filtroEstado = document.getElementById("filtro-estado");
+      const aplicarFiltroBtn = document.getElementById("aplicar-filtro");
+      const limpiarFiltroBtn = document.getElementById("limpiar-filtro");
+      
+      const calendarOutput = document.getElementById("calendar-output");
+      const slotsContainer = document.getElementById("slots-container");
+      const slotsOutput = document.getElementById("slots-output");
+      const agendarSlotBtn = document.getElementById("agendar-slot-btn");
+      const closeSlotsX = document.getElementById("close-slots-x"); 
+      const selectedDateDisplay = document.getElementById("selected-date-display");
+      
+      let turnoIdEditando = null;
+      let filtroActivo = { nombre: null, os: 'Todos', fecha: null, estado: 'Todos' };
+      let unsubscribeSnapshot = null; 
+      
+      // 💡 FUNCIÓN DE UTILIDAD: Formatear fecha
+      function formatearFecha(fechaString) {
+          try {
+              const [year, month, day] = fechaString.split('-');
+              const fecha = new Date(Date.UTC(year, month - 1, day));
+              const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
+              const fechaFormateada = fecha.toLocaleDateString('es-AR', opciones);
+              return fechaFormateada.charAt(0).toUpperCase() + fechaFormateada.slice(1);
+          } catch(e) {
+              return fechaString; 
+          }
+      }
+      
+      // 💡 FUNCIÓN CRÍTICA: Validar si la fecha/hora está dentro del horario permitido
+      function validarHorarioComercial(fechaString, horaString) {
+        if (!fechaString || !horaString) return { valido: false, mensaje: "Fecha u hora no seleccionadas." };
+
+        const [year, month, day] = fechaString.split('-');
+        const fecha = new Date(year, month - 1, day);
+        const diaSemana = fecha.getDay(); 
+        
+        if (diaSemana === 0 || diaSemana === 6) {
+            return { valido: false, mensaje: "ERROR: Solo se pueden agendar turnos de Lunes a Viernes." };
+        }
+
+        const [horaStr, minutoStr] = horaString.split(':');
+        const hora = parseInt(horaStr); 
+        const minuto = parseInt(minutoStr);
+        
+        const minutosDesdeMedianoche = hora * 60 + minuto;
+
+        const inicioManana = 9 * 60;
+        const finManana = 13 * 60; 
+        const inicioTarde = 15 * 60;
+        const finTarde = 19 * 60; 
+        
+        const turnoMananaValido = minutosDesdeMedianoche >= inicioManana && minutosDesdeMedianoche < finManana;
+        const turnoTardeValido = minutosDesdeMedianoche >= inicioTarde && minutosDesdeMedianoche < finTarde;
+        
+        if (turnoMananaValido || turnoTardeValido) {
+            if (minuto % 30 !== 0) {
+                 return { valido: false, mensaje: "ERROR: La hora debe ser en punto o y media (Ej: 09:00 o 09:30)." };
+            }
+            return { valido: true };
+        } else {
+            return { valido: false, mensaje: "ERROR: Horario fuera de rango. Solo de 09:00 a 13:00 hs y de 15:00 a 19:00 hs." };
+        }
+      }
+
+      // Renderiza la lista de slots de 30 minutos para un día
+      async function renderDayAvailability(selectedDate) {
+          const today = new Date();
+          today.setMinutes(today.getMinutes() + 1); 
+          
+          slotsContainer.style.display = 'block';
+          gestionContainer.style.display = 'none'; 
+          agendarSlotBtn.style.display = 'none'; 
+          selectedDateDisplay.textContent = formatearFecha(selectedDate);
+          slotsOutput.innerHTML = `<p>Cargando slots para el ${formatearFecha(selectedDate)}...</p>`;
+          
+          let existingTurnos = new Set();
+          try {
+              const querySnapshot = await db.collection("Turnos")
+                  .where("fecha", "==", selectedDate)
+                  .where("estado", "in", ["Pendiente", "Atendido"])
+                  .get();
+              
+              querySnapshot.forEach(doc => {
+                  existingTurnos.add(doc.data().hora);
+              });
+          } catch(e) {
+              console.error("Error al cargar turnos para el día:", e);
+              slotsOutput.innerHTML = `<p style='color: var(--color-rojo);'>Error al cargar turnos del día.</p>`;
+              return;
+          }
+
+          const allSlots = generateTimeSlots(selectedDate);
+          let slotsHtml = `<ul class="slot-list">`;
+          let slotsCount = 0;
+
+          const [year, month, day] = selectedDate.split('-');
+
+          for (const slotTime of allSlots) {
+              let slotClass = 'slot-item';
+              let isClickable = false;
+              
+              const [h, m] = slotTime.split(':').map(Number);
+              const slotDateTime = new Date(year, month - 1, day, h, m);
+              
+              if (slotDateTime < today) {
+                  slotClass += ' slot-invalid';
+                  slotsHtml += `<li class="${slotClass}">${slotTime} (Pasado)</li>`;
+              } 
+              else if (existingTurnos.has(slotTime)) {
+                  slotClass += ' slot-occupied';
+                  slotsHtml += `<li class="${slotClass}">${slotTime} (Ocupado)</li>`;
+              } 
+              else {
+                  slotClass += ' slot-available';
+                  isClickable = true;
+                  slotsHtml += `<li class="${slotClass}" data-time="${slotTime}">${slotTime} (Disponible)</li>`;
+                  slotsCount++;
+              }
+          }
+
+          slotsHtml += `</ul>`;
+          slotsOutput.innerHTML = `<h4>Slots: ${slotsCount} disponibles</h4>${slotsHtml}`;
+          
+          // Añadir evento click a los slots disponibles
+          document.querySelectorAll('.slot-available').forEach(item => {
+              item.addEventListener('click', (e) => {
+                  document.querySelectorAll('.slot-available').forEach(s => s.classList.remove('selected-slot'));
+                  
+                  const time = e.target.getAttribute('data-time');
+                  
+                  e.target.classList.add('selected-slot'); 
+                  
+                  fecha.value = selectedDate; 
+                  hora.value = time; 
+                  
+                  agendarSlotBtn.style.display = 'inline-block';
+              });
+          });
+      }
+
+      // MANEJADOR DEL BOTÓN DE CERRAR SLOTS (LA X)
+      closeSlotsX.addEventListener('click', () => {
+          slotsContainer.style.display = 'none';
+          gestionContainer.style.display = 'none';
+          agendarSlotBtn.style.display = 'none';
+          document.querySelectorAll('.day-cell').forEach(cell => {
+              cell.classList.remove('selected-day');
+          });
+      });
+
+      // MANEJADOR DEL BOTÓN DE AGENDAR EN SLOT
+      agendarSlotBtn.addEventListener('click', () => {
+          if (!fecha.value || !hora.value) {
+              alert("Por favor, selecciona primero un slot de tiempo disponible.");
+              return;
+          }
+          gestionContainer.style.display = 'block';
+          agendarSlotBtn.style.display = 'none';
+          slotsContainer.style.display = 'none';
+          
+          agregar.textContent = "Agregar Turno";
+          turnoIdEditando = null;
+          // Asegurar que el select de Obra Social muestre la opción por defecto
+          obraSocial.value = ""; 
+      });
+      
+      // Función auxiliar para generar slots de 30 minutos
+      function generateTimeSlots(dateString) {
+          const slots = [];
+          const ranges = [
+              { start: 9, end: 13 },
+              { start: 15, end: 19 }
+          ];
+
+          for (const range of ranges) {
+              for (let h = range.start; h < range.end; h++) {
+                  for (const m of [0, 30]) {
+                      const hora = h.toString().padStart(2, '0');
+                      const minuto = m.toString().padStart(2, '0');
+                      slots.push(`${hora}:${minuto}`);
+                  }
+              }
+          }
+          return slots; 
+      }
+      
+      // Renderiza el calendario del mes actual
+      async function renderCalendar() {
+          calendarOutput.innerHTML = "Cargando disponibilidad...";
+          slotsContainer.style.display = 'none'; 
+          gestionContainer.style.display = 'none'; 
+
+          const hoy = new Date();
+          hoy.setHours(0, 0, 0, 0); 
+          
+          const primerDiaMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+          const ultimoDiaMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+          const mesActual = hoy.toLocaleString('es-AR', { month: 'long', year: 'numeric' });
+          
+          let turnosCount = {}; 
+          
+          try {
+              const nextMonth = new Date(hoy.getFullYear(), hoy.getMonth() + 2, 1);
+              const querySnapshot = await db.collection("Turnos")
+                  .where("fecha", ">=", primerDiaMes.toISOString().split('T')[0])
+                  .where("fecha", "<", nextMonth.toISOString().split('T')[0])
+                  .get();
+              
+              querySnapshot.forEach(doc => {
+                  const fecha = doc.data().fecha;
+                  if (doc.data().estado !== "Cancelado") {
+                    turnosCount[fecha] = (turnosCount[fecha] || 0) + 1;
+                  }
+              });
+          } catch(e) {
+              console.error("Error al cargar turnos para el calendario:", e);
+              calendarOutput.innerHTML = "<p style='color: var(--color-rojo);'>Error al cargar datos del calendario.</p>";
+              return;
+          }
+
+          let html = `<h4>${mesActual.charAt(0).toUpperCase() + mesActual.slice(1)}</h4>`;
+          html += '<div class="calendar-grid">';
+          const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+          dayNames.forEach(name => {
+              html += `<div class="day-name">${name}</div>`;
+          });
+
+          let startDay = primerDiaMes.getDay(); 
+          for (let i = 0; i < startDay; i++) {
+              html += `<div class="day-cell disabled"></div>`;
+          }
+
+          const MAX_SLOTS = 16; 
+          
+          for (let d = 1; d <= ultimoDiaMes.getDate(); d++) {
+              const currentDay = new Date(hoy.getFullYear(), hoy.getMonth(), d);
+              const dayOfWeek = currentDay.getDay(); 
+              const dateKey = currentDay.toISOString().split('T')[0];
+              const count = turnosCount[dateKey] || 0;
+
+              let cellClass = 'day-cell';
+              let isClickable = false;
+              let tooltip = '';
+              
+              if (dayOfWeek === 0 || dayOfWeek === 6) {
+                  cellClass += ' off-day'; 
+                  tooltip = 'Día no laborable (Fines de semana)';
+              } else if (currentDay < hoy) {
+                  cellClass += ' disabled';
+                  tooltip = 'Día pasado';
+              } 
+              else if (count >= MAX_SLOTS) { 
+                  cellClass += ' full'; 
+                  tooltip = `Ocupado: ${count} turnos (FULL).`;
+              } else if (count > 0) {
+                  cellClass += ' partial';
+                  tooltip = `Parcial: ${count} de ${MAX_SLOTS} turnos ocupados.`;
+                  isClickable = true;
+              } else {
+                  cellClass += ' available'; 
+                  tooltip = `Disponible: ${MAX_SLOTS} turnos libres.`;
+                  isClickable = true;
+              }
+              
+              if (isClickable) {
+                  html += `<div class="${cellClass}" title="${tooltip}" data-date="${dateKey}" onclick="handleDayClick(this, '${dateKey}')">${d}</div>`;
+              } else {
+                  html += `<div class="${cellClass}" title="${tooltip}">${d}</div>`;
+              }
+          }
+
+          html += '</div>';
+          calendarOutput.innerHTML = html;
+      }
+      
+      // CRÍTICO: Manejador de clic en el calendario
+      window.handleDayClick = function(element, dateKey) {
+          document.querySelectorAll('.day-cell').forEach(cell => {
+              cell.classList.remove('selected-day');
+          });
+
+          document.querySelectorAll('.slot-available').forEach(s => s.classList.remove('selected-slot'));
+          agendarSlotBtn.style.display = 'none'; 
+          gestionContainer.style.display = 'none'; 
+          
+          if (!element.classList.contains('full') && !element.classList.contains('disabled') && !element.classList.contains('off-day')) {
+              element.classList.add('selected-day');
+              fecha.value = dateKey;
+              hora.value = ''; 
+              renderDayAvailability(dateKey);
+          } else {
+              slotsContainer.style.display = 'block';
+              selectedDateDisplay.textContent = formatearFecha(dateKey);
+              slotsOutput.innerHTML = `<p style='color: var(--color-rojo); font-weight: bold;'>El día ${formatearFecha(dateKey)} no tiene slots disponibles para agendar.</p>`;
+          }
+      }
+      
+      // 🛑 FUNCIÓN CRÍTICA: Control de Vistas
+      function mostrarVista(vistaId) {
+          formView.style.display = 'none';
+          agendaView.style.display = 'none';
+          adminView.style.display = 'none'; 
+          
+          btnAgendar.classList.remove('active-nav');
+          btnAgenda.classList.remove('active-nav');
+          btnAdmin.classList.remove('active-nav'); 
+
+          if (vistaId === 'form-view') {
+              formView.style.display = 'block';
+              btnAgendar.classList.add('active-nav');
+              limpiarFormulario(); 
+              renderCalendar();
+          } else if (vistaId === 'agenda-view') {
+              agendaView.style.display = 'block';
+              btnAgenda.classList.add('active-nav');
+              aplicarFiltroBtn.click(); 
+          } else if (vistaId === 'admin-view' && currentUserRole === 'administrador') {
+              adminView.style.display = 'block';
+              btnAdmin.classList.add('active-nav');
+              renderUserManagement();
+          }
+      }
+
+      btnAgenda.addEventListener('click', () => mostrarVista('agenda-view'));
+      btnAgendar.addEventListener('click', () => mostrarVista('form-view'));
+      btnAdmin.addEventListener('click', () => mostrarVista('admin-view')); 
+
+      // --- Lógica de Autenticación (Modificada para Errores Específicos) ---
+      
+      document.getElementById("signin-btn").addEventListener('click', async () => {
+          // Ocultar campos de registro
+          authEmailSignup.style.display = 'none';
+          authUsernameSignup.style.display = 'none';
+          adminCheckboxContainer.style.display = 'none';
+          
+          // 🚨 RESTAURADO: Usamos el campo de email para el login
+          const email = authEmailLogin.value.trim();
+          const password = authPassword.value;
+          const authMessage = document.getElementById("auth-message");
+          authMessage.textContent = '';
+          
+          if (!email || !password) {
+              authMessage.textContent = 'Por favor, introduce el Correo Electrónico y la Contraseña.';
+              return;
+          }
+          
+          try {
+              // Intenta iniciar sesión con email y contraseña
+              await auth.signInWithEmailAndPassword(email, password);
+              
+          } catch (error) {
+              // 🚨 CAMBIO CLAVE: Manejo de errores específicos
+              let errorMessage = 'Error al iniciar sesión. Por favor, revisa tus datos.'; 
+              
+              if (error.code === 'auth/wrong-password') {
+                  // Error 1: Contraseña incorrecta
+                  errorMessage = '**Contraseña incorrecta.**'; 
+              } else if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
+                  // Error 2: Usuario no encontrado o Email inválido (se interpreta como "Usuario incorrecto")
+                  errorMessage = '**Correo Electrónico incorrecto.**';
+              } else {
+                  console.error("Error de autenticación:", error);
+                  errorMessage = `Error desconocido: ${error.message}`;
+              }
+              authMessage.innerHTML = errorMessage;
+          }
+      });
+
+      document.getElementById("signup-btn").addEventListener('click', () => {
+          if (authUsernameSignup.style.display === 'none') {
+              // Mostrar campos de registro si no están visibles
+              authEmailSignup.style.display = 'block';
+              authUsernameSignup.style.display = 'block';
+              adminCheckboxContainer.style.display = 'flex';
+              document.getElementById("auth-message").textContent = 'Completa los datos para registrar un nuevo usuario del sistema.';
+              
+              // Ocultar el campo de email de login para el signup
+              authEmailLogin.style.display = 'none';
+              return;
+          }
+          
+          const email = authEmailSignup.value;
+          const password = authPassword.value;
+          const username = authUsernameSignup.value.trim(); 
+          const isAdmin = adminCheckbox.checked;
+          
+          document.getElementById("auth-message").textContent = '';
+          
+          if (username.length < 3) {
+             document.getElementById("auth-message").textContent = 'El Nombre de Usuario debe tener al menos 3 caracteres.';
+             return;
+          }
+
+          // CRÍTICO: Revisar si el nombre de usuario ya existe ANTES de registrar en Auth
+          db.collection("Usuarios").where("username", "==", username).limit(1).get().then(snapshot => {
+              if (!snapshot.empty) {
+                  document.getElementById("auth-message").textContent = 'ERROR: El Nombre de Usuario ya está en uso. Por favor, elige otro.';
+                  return;
+              }
+              
+              // Si el nombre de usuario es único, procede con la creación de la cuenta en Firebase Auth
+              auth.createUserWithEmailAndPassword(email, password).then(async (userCredential) => {
+                  // ASIGNAR ROL BASADO EN EL CHECKBOX
+                  const rol = isAdmin ? 'administrador' : 'secretaria';
+                  
+                  await db.collection("Usuarios").doc(userCredential.user.uid).set({
+                      username: username,
+                      email: userCredential.user.email,
+                      rol: rol, // Campo de Rol
+                      createdAt: FieldValue.serverTimestamp()
+                  });
+                  
+                  alert(`Usuario registrado con éxito. Rol: ${rol.toUpperCase()}. Puedes iniciar sesión con tu Correo Electrónico.`);
+                  
+                  // Limpiar y ocultar campos de registro después de registrar
+                  authEmailSignup.style.display = 'none';
+                  authUsernameSignup.style.display = 'none'; 
+                  adminCheckboxContainer.style.display = 'none';
+                  authEmailLogin.style.display = 'block'; // Restaurar el campo de login
+                  
+                  authUsernameSignup.value = '';
+                  authEmailSignup.value = '';
+                  adminCheckbox.checked = false;
+                  authPassword.value = '';
+                  authEmailLogin.value = email; // Dejar el email listo para iniciar sesión
+                  
+              }).catch((error) => {
+                  // Manejo de errores de Firebase Auth (ej: email ya en uso, contraseña débil)
+                  document.getElementById("auth-message").textContent = 'Error al registrar: ' + error.message;
+                  console.error("Error de registro:", error);
+              });
+
+          }).catch(error => {
+              console.error("Error al verificar nombre de usuario:", error);
+              document.getElementById("auth-message").textContent = 'Error de conexión al verificar el nombre de usuario.';
+          });
+      });
+      
+      document.getElementById("logout-btn").addEventListener('click', () => {
+          auth.signOut();
+      });
+
+      // MANEJADOR DE CAMBIO DE ESTADO DE AUTENTICACIÓN
+      auth.onAuthStateChanged(async (user) => {
+          if (user) {
+              authContainer.style.display = 'none';
+              appContainer.style.display = 'block';
+              
+              let usernameDisplay = user.email;
+              let userDocData = {};
+
+              try {
+                  const userDoc = await db.collection("Usuarios").doc(user.uid).get();
+                  if (userDoc.exists) {
+                      userDocData = userDoc.data();
+                      // Mostrar el Nombre de Usuario si está en Firestore, sino el email
+                      usernameDisplay = userDocData.username || user.email;
+                      currentUserRole = userDocData.rol || 'secretaria'; 
+                  } else {
+                      currentUserRole = 'secretaria';
+                  }
+              } catch (e) {
+                  console.error("No se pudo obtener el nombre/rol de usuario de Firestore:", e);
+                  currentUserRole = 'secretaria';
+              }
+              
+              welcomeMessage.textContent = `Gestión de Turnos - Bienvenido/a: ${usernameDisplay} (${currentUserRole.toUpperCase()})`;
+              
+              // Mostrar el botón de Administración solo si es Admin
+              if (currentUserRole === 'administrador') {
+                  btnAdmin.style.display = 'inline-block';
+              } else {
+                  btnAdmin.style.display = 'none';
+              }
+              
+              mostrarVista('agenda-view'); 
+          } else {
+              authContainer.style.display = 'block';
+              appContainer.style.display = 'none';
+              currentUserRole = 'secretaria'; 
+              btnAdmin.style.display = 'none'; 
+              limpiarFormulario();
+              lista.innerHTML = '';
+              // Ocultar y limpiar campos de registro al salir
+              authEmailSignup.style.display = 'none';
+              authUsernameSignup.style.display = 'none';
+              adminCheckboxContainer.style.display = 'none';
+              authUsernameSignup.value = '';
+              authEmailSignup.value = '';
+              authPassword.value = '';
+              authEmailLogin.style.display = 'block'; // Asegurar que el campo de login esté visible
+              adminCheckbox.checked = false;
+          }
+      });
+      
+      // --- Funciones de Utilidad y CRUD (Resto del código sin cambios) ---
+
+      function limpiarFormulario() {
+        nombre.value = "";
+        dni.value = "";
+        motivo.value = "";
+        obraSocial.value = ""; 
+        fecha.value = "";
+        hora.value = "";
+        agregar.textContent = "Agregar Turno";
+        turnoIdEditando = null;
+        gestionContainer.style.display = 'none'; 
+        slotsContainer.style.display = 'none';
+        agendarSlotBtn.style.display = 'none';
+        slotsOutput.innerHTML = 'Selecciona una fecha disponible o parcial en el calendario.';
+        selectedDateDisplay.textContent = 'Selecciona un día';
+      }
+      
+      // MANEJADOR DEL BOTÓN VOLVER/CANCELAR EN EL FORMULARIO
+      btnVolverForm.addEventListener("click", () => {
+          if (turnoIdEditando) {
+              limpiarFormulario();
+              mostrarVista('agenda-view'); 
+          } else {
+              limpiarFormulario();
+              mostrarVista('form-view'); 
+          }
+      });
+
+
+      // RF-001 - Restricción 1: Manejo de Solapamientos
+      async function verificarSolapamiento(idExcluir = null) {
+          try {
+              const querySnapshot = await db.collection("Turnos")
+                  .where("fecha", "==", fecha.value)
+                  .where("hora", "==", hora.value)
+                  .where("estado", "in", ["Pendiente", "Atendido"])
+                  .get();
+              
+              if (!querySnapshot.empty) {
+                  if (idExcluir && querySnapshot.docs.length === 1 && querySnapshot.docs[0].id === idExcluir) {
+                      return false;
+                  }
+                  return true; 
+              }
+              return false; 
+          } catch (error) {
+              console.error("Error al verificar solapamiento:", error);
+              alert("Error al validar disponibilidad. Revisa la consola.");
+              return true; 
+          }
+      }
+      
+      // 🔹 AGREGAR o ACTUALIZAR Turno 
+      agregar.addEventListener("click", async () => {
+        // Validación de campos obligatorios
+        if (!nombre.value || !dni.value || !motivo.value || !obraSocial.value || !fecha.value || !hora.value) {
+          alert("ERROR: Completa todos los campos obligatorios.");
+          return;
+        }
+
+        if (dni.value.length < 7 || isNaN(dni.value)) {
+            alert("ERROR: El DNI debe ser un número válido de al menos 7 dígitos.");
+            return;
+        }
+        
+        // PASO CRÍTICO 1: Validar Restricción de Horario y Días
+        const validacionHorario = validarHorarioComercial(fecha.value, hora.value);
+        if (!validacionHorario.valido) {
+            alert(validacionHorario.mensaje);
+            return;
+        }
+        
+        // Criterio de Aceptación 1: Consistencia de Datos (Solapamientos)
+        if (await verificarSolapamiento(turnoIdEditando)) {
+             alert(`ERROR: Ya existe un turno (Pendiente o Atendido) el ${fecha.value} a las ${hora.value}. Por favor, elige otra hora.`);
+             return;
+        }
+
+        const datosTurno = {
+          nombre: nombre.value,
+          dni: dni.value, 
+          motivo: motivo.value, 
+          obraSocial: obraSocial.value, 
+          fecha: fecha.value,
+          hora: hora.value,
+          userId: auth.currentUser ? auth.currentUser.uid : null, 
+          userEmail: auth.currentUser ? auth.currentUser.email : "Desconocido", // RNF-002: Trazabilidad
+        };
+
+        try {
+          if (turnoIdEditando) {
+            datosTurno.updatedAt = FieldValue.serverTimestamp();
+            await db.collection("Turnos").doc(turnoIdEditando).update(datosTurno);
+            alert("Turno modificado con éxito.");
+          } else {
+            datosTurno.estado = "Pendiente"; 
+            datosTurno.createdAt = FieldValue.serverTimestamp(); 
+            await db.collection("Turnos").add(datosTurno);
+            alert("Turno agregado con éxito.");
+          }
+          limpiarFormulario();
+          mostrarVista('agenda-view'); 
+
+        } catch (error) {
+          console.error("Error al gestionar el turno:", error);
+          alert("Hubo un error al gestionar el turno. Revisa la consola. ¿La colección 'Turnos' existe?");
+        }
+      });
+      
+      // 🔹 Cancelar turno (Marca como Cancelado - RF-001)
+      async function eliminarTurno(id) {
+          if (confirm("¿Estás seguro de que deseas CANCELAR este turno? (Se marcará como CANCELADO)")) {
+              try {
+                  await db.collection("Turnos").doc(id).update({ 
+                      estado: "Cancelado",
+                      updatedAt: FieldValue.serverTimestamp(),
+                      userId: auth.currentUser ? auth.currentUser.uid : null,
+                      userEmail: auth.currentUser ? auth.currentUser.email : "Desconocido",
+                  });
+                  alert("Turno marcado como CANCELADO.");
+              } catch (error) {
+                  console.error("Error al cancelar el turno:", error);
+                  alert("Hubo un error al cancelar el turno.");
+              }
+          }
+      }
+
+      // 🔹 Cargar datos del turno para edición
+      async function cargarParaEdicion(id) {
+          try {
+              const doc = await db.collection("Turnos").doc(id).get();
+              if (doc.exists) {
+                  const data = doc.data();
+                  nombre.value = data.nombre;
+                  dni.value = data.dni || ''; 
+                  motivo.value = data.motivo || ''; 
+                  obraSocial.value = data.obraSocial || ''; 
+                  fecha.value = data.fecha;
+                  hora.value = data.hora;
+                  
+                  turnoIdEditando = id;
+                  agregar.textContent = "Guardar Cambios";
+                  
+                  slotsContainer.style.display = 'none';
+                  gestionContainer.style.display = 'block'; 
+                  mostrarVista('form-view'); 
+                  
+                  renderCalendar(); 
+              }
+          } catch (error) {
+              console.error("Error al cargar para edición:", error);
+          }
+      }
+      
+      // 🔹 Confirmar atención
+      async function confirmarAtencion(id) {
+          try {
+              if (confirm("¿Confirmar la atención de este turno?")) {
+                  await db.collection("Turnos").doc(id).update({ 
+                      estado: "Atendido", 
+                      updatedAt: FieldValue.serverTimestamp(),
+                      userId: auth.currentUser ? auth.currentUser.uid : null,
+                      userEmail: auth.currentUser ? auth.currentUser.email : "Desconocido",
+                  });
+                  alert("Atención confirmada.");
+              }
+          } catch (error) {
+              console.error("Error al confirmar atención:", error);
+          }
+      }
+      
+      // 🔹 ESCUCHA EN TIEMPO REAL (RF-002 y RF-003)
+      function iniciarEscuchaTurnos() {
+          if (unsubscribeSnapshot) {
+              unsubscribeSnapshot();
+              unsubscribeSnapshot = null;
+          }
+          
+          let query = db.collection("Turnos");
+          
+          const filtroNombreValue = filtroActivo.nombre ? filtroActivo.nombre.toLowerCase() : null;
+          const filtroOSValue = filtroActivo.os;
+
+          if (filtroActivo.fecha) {
+              query = query.where("fecha", "==", filtroActivo.fecha);
+          }
+          
+          if (filtroActivo.estado !== 'Todos') {
+              query = query.where("estado", "==", filtroActivo.estado);
+          }
+          
+          if (filtroOSValue && filtroOSValue !== 'Todos') {
+             query = query.where("obraSocial", "==", filtroOSValue);
+          }
+
+          try {
+              query = query.orderBy("fecha", "asc").orderBy("hora", "asc");
+          } catch (e) {
+              query = query.orderBy("fecha", "asc");
+              console.warn("Advertencia: Ordenando solo por Fecha. Asegúrate de que el índice compuesto (fecha, hora) esté 'Habilitado' en Firebase.");
+          }
+
+          // Iniciamos la nueva escucha
+          unsubscribeSnapshot = query.onSnapshot((snapshot) => {
+            lista.innerHTML = "";
+            
+            let turnosFiltrados = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            if (filtroNombreValue) {
+                turnosFiltrados = turnosFiltrados.filter(turno => 
+                    turno.nombre && turno.nombre.toLowerCase().includes(filtroNombreValue)
+                );
+            }
+
+            if (turnosFiltrados.length === 0) {
+                lista.innerHTML = "<p style='color: var(--color-azul-oscuro); font-weight: bold;'>No hay turnos para los filtros seleccionados.</p>";
+                return;
+            }
+            
+            const turnosPorFecha = {};
+            
+            turnosFiltrados.forEach((data) => {
+                const fecha = data.fecha;
+                
+                if (!turnosPorFecha[fecha]) {
+                    turnosPorFecha[fecha] = [];
+                }
+                turnosPorFecha[fecha].push(data);
+            });
+            
+            for (const fecha in turnosPorFecha) {
+                
+                const h3Fecha = document.createElement("h3");
+                h3Fecha.classList.add("date-header");
+                h3Fecha.textContent = `Turnos para el ${formatearFecha(fecha)}`;
+                lista.appendChild(h3Fecha);
+                
+                turnosPorFecha[fecha].forEach((data) => {
+                    const docId = data.id;
+                    
+                    let estadoClase;
+                    switch (data.estado) {
+                        case "Atendido":
+                            estadoClase = "estado-atendido";
+                            break;
+                        case "Cancelado":
+                            estadoClase = "estado-cancelado";
+                            break;
+                        case "Pendiente":
+                        default:
+                            estadoClase = "estado-pendiente";
+                            break;
+                    }
+
+                    const div = document.createElement("div");
+                    div.classList.add("turno");
+                    div.innerHTML = `
+                        <b>Paciente:</b> ${data.nombre} (DNI: ${data.dni || 'N/A'})<br>
+                        <b>Obra Social:</b> ${data.obraSocial || 'N/A'}<br>
+                        <b>Motivo:</b> ${data.motivo || 'Sin especificar'}<br>
+                        <b>Fecha:</b> ${data.fecha} - <b>Hora:</b> ${data.hora}<br>
+                        <b>Estado:</b> <span class="${estadoClase}">${data.estado || 'Pendiente'}</span><br>
+                        <small style="color: #6c757d;">Agendado por: ${data.userEmail || 'N/A'}</small>
+                        <hr style="margin: 10px 0; border: none; border-top: 1px solid #eee;">
+                        
+                        ${data.estado !== "Cancelado" ? `
+                            <button class="edit-btn" onclick="cargarParaEdicion('${docId}')">Editar</button>
+                            <button class="delete-btn btn-secondary" onclick="eliminarTurno('${docId}')">Cancelar</button>
+                            ${data.estado !== "Atendido" ? `<button class="confirmar-btn" onclick="confirmarAtencion('${docId}')">Confirmar Atención</button>` : ''}
+                        ` : `<small style="color: #dc3545; font-weight: bold;">Este turno está CANCELADO y no se puede editar.</small>`}
+                    `;
+                    lista.appendChild(div);
+                });
+            }
+          }, (error) => {
+              console.error("ERROR DE CONEXIÓN A FIRESTORE:", error);
+              lista.innerHTML = `<p style='color: red;'>ERROR: No se pudieron cargar los turnos. Revisa la consola para detalles.</p>`;
+          });
+      }
+
+      // Event Listeners para filtros
+      aplicarFiltroBtn.addEventListener('click', () => {
+          filtroActivo.nombre = filtroNombre.value.trim() || null;
+          filtroActivo.os = filtroOS.value; 
+          filtroActivo.fecha = filtroFecha.value || null;
+          filtroActivo.estado = filtroEstado.value;
+          iniciarEscuchaTurnos();
+      });
+
+      limpiarFiltroBtn.addEventListener('click', () => {
+          filtroNombre.value = "";
+          filtroOS.value = "Todos"; 
+          filtroFecha.value = "";
+          filtroEstado.value = "Todos";
+          filtroActivo.nombre = null;
+          filtroActivo.os = "Todos";
+          filtroActivo.fecha = null;
+          filtroActivo.estado = "Todos";
+          iniciarEscuchaTurnos();
+      });
+
+      // --- LÓGICA DE ADMINISTRACIÓN DE USUARIOS ---
+
+      // Función para renderizar la lista de usuarios
+      async function renderUserManagement() {
+          const usersList = document.getElementById('users-list');
+          usersList.innerHTML = "Cargando lista de usuarios...";
+
+          try {
+              // Obtener todos los documentos de la colección Usuarios
+              const snapshot = await db.collection("Usuarios").get();
+              let html = "";
+              
+              if (snapshot.empty) {
+                  usersList.innerHTML = "<p>No hay usuarios registrados en Firestore.</p>";
+                  return;
+              }
+
+              snapshot.forEach(doc => {
+                  const data = doc.data();
+                  const uid = doc.id;
+                  
+                  // Opciones de rol disponibles
+                  const roles = ['secretaria', 'administrador'];
+                  
+                  let selectHtml = `<select onchange="updateUserRole('${uid}', this.value)">`;
+                  roles.forEach(role => {
+                      const selected = data.rol === role ? 'selected' : '';
+                      selectHtml += `<option value="${role}" ${selected}>${role.charAt(0).toUpperCase() + role.slice(1)}</option>`;
+                  });
+                  selectHtml += `</select>`;
+
+                  html += `
+                      <div class="user-card">
+                          <div class="user-details">
+                              <b>${data.username || 'N/A'}</b> (${data.email})<br>
+                              <small>Rol Actual: ${data.rol || 'N/A'}</small>
+                          </div>
+                          <div class="user-actions">
+                              ${selectHtml}
+                              <button class="btn-secondary" onclick="sendPasswordReset('${data.email}')" title="Enviar correo de restablecimiento de contraseña">
+                                  Resetear Contraseña
+                              </button>
+                              <button class="delete-account-btn" onclick="deleteUserAccount('${uid}', '${data.email}')" title="Eliminar cuenta y correo electrónico">
+                                  Eliminar Cuenta
+                              </button>
+                          </div>
+                      </div>
+                  `;
+              });
+              
+              usersList.innerHTML = html;
+
+          } catch (error) {
+              console.error("Error al cargar la lista de usuarios:", error);
+              usersList.innerHTML = `<p style='color: var(--color-rojo);'>Error al cargar usuarios: ${error.message}</p>`;
+          }
+      }
+      
+      // Función para actualizar el rol en Firestore
+      window.updateUserRole = async function(uid, newRole) {
+          if (confirm(`¿Está seguro de cambiar el rol del usuario a "${newRole.toUpperCase()}"?`)) {
+              try {
+                  await db.collection("Usuarios").doc(uid).update({ 
+                      rol: newRole,
+                      updatedAt: FieldValue.serverTimestamp()
+                  });
+                  alert(`Rol actualizado a "${newRole}" con éxito.`);
+                  // Vuelve a renderizar la lista para reflejar el cambio
+                  renderUserManagement();
+              } catch (error) {
+                  console.error("Error al actualizar el rol:", error);
+                  alert("Error al actualizar el rol. Revise permisos de escritura en Firestore.");
+              }
+          }
+      }
+
+      // Función para enviar correo de restablecimiento de contraseña (Seguro, usa Firebase Auth)
+      window.sendPasswordReset = function(email) {
+          if (confirm(`¿Enviar un correo electrónico de restablecimiento de contraseña a ${email}?`)) {
+              auth.sendPasswordResetEmail(email).then(() => {
+                  alert(`Se ha enviado un correo electrónico a ${email} con instrucciones para restablecer la contraseña.`);
+              }).catch((error) => {
+                  console.error("Error al enviar el correo de reseteo:", error);
+                  alert(`Error al enviar el correo: ${error.message}`);
+              });
+          }
+      }
+
+      // FUNCIÓN CRÍTICA: Eliminar la cuenta del usuario (solo en Firestore)
+      window.deleteUserAccount = async function(uid, email) {
+          if (auth.currentUser && auth.currentUser.uid === uid) {
+              alert("ERROR: No puedes eliminar tu propia cuenta de administrador desde este panel. Cierra la sesión y pide a otro administrador que lo haga.");
+              return;
+          }
+          
+          if (confirm(`¡ADVERTENCIA! ¿Está absolutamente seguro de ELIMINAR el registro de la base de datos para ${email}? Esta acción es irreversible.`)) {
+             try {
+                 // 1. Eliminar el documento de usuario en Firestore (donde está el rol)
+                 await db.collection("Usuarios").doc(uid).delete();
+                 
+                 alert(`Registro de usuario (${email}) ELIMINADO de Firestore. ADVERTENCIA: La cuenta de inicio de sesión de Firebase sigue activa hasta que se elimine de la Consola de Firebase.`);
+
+                 // Vuelve a renderizar la lista
+                 renderUserManagement();
+             } catch (error) {
+                 console.error("Error al eliminar la cuenta:", error);
+                 alert(`Error al eliminar el registro: ${error.message}.`);
+             }
+          }
+      }
+
+
+      // Exportar funciones al scope global
+      window.eliminarTurno = eliminarTurno;
+      window.cargarParaEdicion = cargarParaEdicion;
+      window.confirmarAtencion = confirmarAtencion;
+      window.handleDayClick = handleDayClick;
+      
+    </script>
+  </body>
+</html>
